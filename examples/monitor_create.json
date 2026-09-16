@@ -1,0 +1,23 @@
+{
+  "name": "Public API Health",
+  "description": "Checks the public health endpoint every minute",
+  "target_url": "https://api.example.com/health",
+  "http_method": "GET",
+  "headers": [
+    { "name": "Authorization", "value": "Bearer example-token", "is_sensitive": true }
+  ],
+  "interval_seconds": 60,
+  "timeout_seconds": 10,
+  "retry_attempts": 2,
+  "retry_delay_seconds": 5,
+  "expected_status_codes": [200],
+  "max_response_time_ms": 1500,
+  "body_assertion_substring": "\"status\":\"ok\"",
+  "json_path_assertion_path": "data.status",
+  "json_path_assertion_value": "ok",
+  "follow_redirects": false,
+  "enabled": true,
+  "incident_confirmation_threshold": 2,
+  "recovery_confirmation_threshold": 2,
+  "notification_channel_ids": []
+}

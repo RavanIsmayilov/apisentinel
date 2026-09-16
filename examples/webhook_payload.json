@@ -1,0 +1,18 @@
+{
+  "event_id": "0d8f7f0a-8c8a-4e34-9f0f-8f5a6c1b2d3e",
+  "event_type": "monitor_down",
+  "occurred_at": "2026-01-15T08:32:11.123456+00:00",
+  "workspace_id": "7c1f5e2a-3b4d-4f6a-9c8e-1a2b3c4d5e6f",
+  "monitor": {
+    "id": "a1b2c3d4-e5f6-4789-a0b1-c2d3e4f5a6b7",
+    "name": "Public API Health",
+    "target_url": "https://api.example.com/health",
+    "state": "down"
+  },
+  "incident": {
+    "id": "9f8e7d6c-5b4a-4392-8c1d-0e1f2a3b4c5d",
+    "severity": "major",
+    "status": "open",
+    "opened_at": "2026-01-15T08:32:11.000000+00:00"
+  }
+}
