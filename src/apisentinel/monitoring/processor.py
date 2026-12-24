@@ -11,6 +11,7 @@ from apisentinel.database.session import Database
 from apisentinel.domain.maintenance_evaluator import MaintenanceEvaluator
 from apisentinel.domain.state_machine import MonitorStateInput, MonitorStateMachine
 from apisentinel.incidents.manager import IncidentManager
+from apisentinel.metrics import CHECK_DURATION, CHECKS, LAST_CHECK, MONITOR_UP
 from apisentinel.models.check_result import CheckResult
 from apisentinel.models.monitor import Monitor
 from apisentinel.monitoring.executor import CheckExecutor, CheckSpec
@@ -108,6 +109,12 @@ class CheckResultProcessor:
                 assertion_results=result.assertion_results,
                 during_maintenance=in_maintenance,
             )
+            label, category = str(monitor.id), result.failure_category
+            CHECKS.labels(label, category.value if category else "ok").inc()
+            CHECK_DURATION.labels(label).observe(result.duration_ms / 1000)
+            MONITOR_UP.labels(label).set(outcome.next_state != MonitorState.DOWN)
+            LAST_CHECK.set_to_current_time()
+
             check_results = CheckResultRepository(session)
             await check_results.add(check_result)
 

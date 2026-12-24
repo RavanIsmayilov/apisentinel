@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     app_environment: str = "development"
     app_host: str = "0.0.0.0"
     app_port: int = 8000
+    # 0 turns the metrics listener off.
+    metrics_port: int = 0
 
     database_url: str
 

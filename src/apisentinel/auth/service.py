@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from datetime import timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,10 +13,13 @@ from apisentinel.models.refresh_token import RefreshToken
 from apisentinel.models.user import User
 from apisentinel.repositories.refresh_token import RefreshTokenRepository
 from apisentinel.repositories.user import UserRepository
-from apisentinel.security.jwt import TokenType, create_access_token, create_refresh_token, decode_token
+from apisentinel.security.jwt import (
+    TokenType,
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+)
 from apisentinel.security.passwords import hash_password, verify_password
-
-from datetime import timedelta
 
 
 def _hash_token(token: str) -> str:

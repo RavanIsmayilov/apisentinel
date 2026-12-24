@@ -11,6 +11,7 @@ import structlog
 from apisentinel.common.enums import NotificationDeliveryStatus, NotificationEvent
 from apisentinel.common.time import utcnow
 from apisentinel.config import Settings
+from apisentinel.metrics import NOTIFICATIONS
 from apisentinel.models.notification import NotificationChannel, NotificationDelivery
 from apisentinel.monitoring.http_client import CheckExecutionError, PinnedHttpClient
 from apisentinel.notifications.signing import sign_payload
@@ -72,6 +73,7 @@ class WebhookDispatcher:
                 delivery.last_response_status = status_code
                 if 200 <= status_code < 300:
                     delivery.status = NotificationDeliveryStatus.SUCCEEDED
+                    NOTIFICATIONS.labels("succeeded").inc()
                     return delivery
                 delivery.last_error = f"webhook responded with status {status_code}"
             except CheckExecutionError as exc:
@@ -88,4 +90,5 @@ class WebhookDispatcher:
 
         if delivery.status != NotificationDeliveryStatus.SUCCEEDED:
             delivery.status = NotificationDeliveryStatus.EXHAUSTED
+            NOTIFICATIONS.labels("exhausted").inc()
         return delivery

@@ -6,7 +6,12 @@ from datetime import datetime
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apisentinel.api.deps import WorkspaceContext, get_db_session, get_request_id, require_workspace_role
+from apisentinel.api.deps import (
+    WorkspaceContext,
+    get_db_session,
+    get_request_id,
+    require_workspace_role,
+)
 from apisentinel.common.enums import IncidentStatus, WorkspaceRole
 from apisentinel.common.pagination import Page, PageParams
 from apisentinel.incidents.manager import IncidentManager

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  test:
+    name: Lint, test, alert rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install --editable '.[dev]' pip-audit
+      - run: ruff check .
+      - run: pytest
+      - run: pip-audit --skip-editable
+      - run: shellcheck scripts/*.sh
+      - run: scripts/test_alerts.sh
+
+  lab:
+    name: Image scan and outage test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/lab.sh up
+      - run: scripts/lab.sh smoke
+      - name: Scan the image
+        run: >
+          docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0
+          image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 apisentinel:lab
+      - name: Logs
+        if: failure()
+        run: docker compose --env-file .env.lab logs --tail 100

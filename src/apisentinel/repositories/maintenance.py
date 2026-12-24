@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select, or_
+from sqlalchemy import or_, select
 
 from apisentinel.models.maintenance import MaintenanceWindow
 from apisentinel.repositories.base import BaseRepository

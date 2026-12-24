@@ -4,7 +4,6 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Request
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apisentinel.api.deps import (

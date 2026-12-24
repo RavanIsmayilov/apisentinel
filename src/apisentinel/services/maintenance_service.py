@@ -7,7 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apisentinel.common.errors import NotFoundError
 from apisentinel.models.maintenance import MaintenanceWindow
 from apisentinel.repositories.maintenance import MaintenanceWindowRepository
-from apisentinel.schemas.maintenance import MaintenanceWindowCreateRequest, MaintenanceWindowUpdateRequest
+from apisentinel.schemas.maintenance import (
+    MaintenanceWindowCreateRequest,
+    MaintenanceWindowUpdateRequest,
+)
 
 
 class MaintenanceService:
