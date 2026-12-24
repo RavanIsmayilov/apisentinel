@@ -1,0 +1,69 @@
+# Every alert needs an entry in docs/incidents.md. scripts/test_alerts.sh checks the rules.
+groups:
+  - name: endpoints
+    rules:
+      # The share of failed checks per endpoint. Slow answers count as answered.
+      - record: monitor:check_errors:ratio1h
+        expr: |
+          (sum by (monitor) (increase(apisentinel_checks_total{result!~"ok|response_too_slow"}[1h]))
+            or sum by (monitor) (increase(apisentinel_checks_total[1h])) * 0)
+          / (sum by (monitor) (increase(apisentinel_checks_total[1h])) > 0)
+
+      - alert: MonitorDown
+        # The app has already confirmed the outage over several checks.
+        expr: apisentinel_monitor_up == 0
+        labels: {severity: critical}
+        annotations:
+          summary: "Monitored endpoint {{ $labels.monitor }} is down"
+          runbook: docs/incidents.md#monitordown
+
+      - alert: MonitorErrorLimit
+        expr: monitor:check_errors:ratio1h > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the checks of {{ $labels.monitor }} failed in the last hour (limit 5%)"
+          runbook: docs/incidents.md#monitorerrorlimit
+
+      - alert: MonitorSlow
+        expr: histogram_quantile(0.95, sum by (monitor, le) (rate(apisentinel_check_duration_seconds_bucket[15m]))) > 2
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "95% of the answers of {{ $labels.monitor }} take up to {{ $value | humanizeDuration }} (limit 2s)"
+          runbook: docs/incidents.md#monitorslow
+
+  - name: apisentinel
+    rules:
+      - alert: ApiDown
+        expr: up{job="apisentinel"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "APISentinel is down, so nothing is being monitored"
+          runbook: docs/incidents.md#apidown
+
+      - alert: ApiErrors
+        expr: |
+          sum(rate(apisentinel_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(apisentinel_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the API requests fail (limit 5%)"
+          runbook: docs/incidents.md#apierrors
+
+      - alert: SchedulerInactive
+        expr: sum(apisentinel_scheduler_active) == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "No process holds the scheduler lock, so no checks run"
+          runbook: docs/incidents.md#schedulerinactive
+
+      - alert: NotificationsFailing
+        expr: sum(increase(apisentinel_notifications_total{status="exhausted"}[15m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Webhook notifications were given up after all retries"
+          runbook: docs/incidents.md#notificationsfailing

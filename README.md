@@ -153,6 +153,7 @@ Full list is in `.env.example`. The ones worth calling out:
 | Variable | What it's for |
 |---|---|
 | `DATABASE_URL` | asyncpg Postgres connection string |
+| `METRICS_PORT` | port for the Prometheus metrics; 0 (the default) turns them off |
 | `JWT_SECRET_KEY` | signs the JWTs (there's a strength check in production) |
 | `ENCRYPTION_KEY` | Fernet key, encrypts monitor headers and webhook secrets at rest |
 | `SSRF_ALLOW_PRIVATE_NETWORKS` | off by default — flip only if you actually need to monitor internal services |
@@ -178,6 +179,28 @@ uvicorn apisentinel.app:app --host 0.0.0.0 --port 8000
 ```
 
 On startup: validate config, connect to Postgres, spin up the pinned HTTP client, try for the scheduler advisory lock, and only start the monitor scheduler if that lock was actually won. On shutdown: stop scheduling new checks, let in-flight ones finish (or cancel cleanly), close the HTTP client, release the advisory lock if held, and tear down the database engine. All of it runs through FastAPI's lifespan context manager, not the old startup/shutdown decorators.
+
+## Running it with monitoring
+
+The lab starts the app with PostgreSQL, Prometheus, Alertmanager and Grafana. It needs Docker, OpenSSL and Python 3.
+
+```bash
+scripts/lab.sh up      # create random secrets in .env.lab, migrate, start
+scripts/lab.sh smoke   # break an endpoint and follow the alert until it is resolved
+scripts/lab.sh break   # or do it by hand and watch Grafana; "fix" ends the outage
+scripts/lab.sh down
+```
+
+| Service | Address |
+|---|---|
+| API | http://localhost:8000/docs |
+| Grafana dashboard | http://localhost:3001 |
+| Prometheus | http://localhost:9090 |
+| Alertmanager | http://localhost:9093 |
+
+The app serves its metrics on `METRICS_PORT`, apart from the API, so they are never public. The
+[alert rules](deploy/prometheus/alerts.yml) have unit tests (`scripts/test_alerts.sh`), and each alert links to
+its section in the [incident guide](docs/incidents.md).
 
 ## A quick tour of the API
 
@@ -223,7 +246,7 @@ There's also an `X-APISentinel-Idempotency-Key` header on every delivery, so if 
 
 ## If you run more than one worker
 
-- **The scheduler lock** — only one worker ever runs checks, as covered above; every worker still handles API traffic fine
+- **The scheduler lock** — only one worker ever runs checks, as covered above; every worker still handles API traffic fine. If that worker stops, another one takes over within 10 seconds
 - **Rate limiting** — the auth and manual-check limiters live in process memory, per worker. That's fine on a single worker, but the moment you scale to several, the effective limit gets looser since each worker is counting independently. That's a known tradeoff of skipping Redis, not something I plan to silently paper over — if you need a hard global limit across workers, you'd need to add a shared store yourself.
 
 ## Why it's built this way

@@ -1,0 +1,18 @@
+route:
+  receiver: ui
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+# When the app is down, the alerts that depend on it say nothing new.
+inhibit_rules:
+  - source_matchers: [alertname = ApiDown]
+    target_matchers: [alertname != ApiDown]
+
+# Alerts are visible on http://localhost:9093. To send them to Telegram, add to the receiver:
+#   telegram_configs:
+#     - chat_id: 123456789
+#       bot_token_file: /etc/alertmanager/telegram-token
+receivers:
+  - name: ui

@@ -1,0 +1,93 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: a confirmed outage alerts at once
+    interval: 1m
+    input_series:
+      - {series: 'apisentinel_monitor_up{monitor="a"}', values: "1 1 0 0"}
+    alert_rule_test:
+      - {eval_time: 1m, alertname: MonitorDown, exp_alerts: []}
+      - eval_time: 2m
+        alertname: MonitorDown
+        exp_alerts:
+          - exp_labels: {severity: critical, monitor: a}
+            exp_annotations:
+              summary: Monitored endpoint a is down
+              runbook: docs/incidents.md#monitordown
+
+  - name: only the endpoint over the 5% limit alerts, and slow answers are not errors
+    interval: 1m
+    input_series:
+      - {series: 'apisentinel_checks_total{monitor="bad",result="ok"}', values: "0+9x90"}
+      - {series: 'apisentinel_checks_total{monitor="bad",result="timeout"}', values: "0+1x90"}
+      - {series: 'apisentinel_checks_total{monitor="good",result="ok"}', values: "0+9x90"}
+      - {series: 'apisentinel_checks_total{monitor="good",result="response_too_slow"}', values: "0+1x90"}
+    promql_expr_test:
+      - expr: monitor:check_errors:ratio1h
+        eval_time: 80m
+        exp_samples:
+          - {labels: 'monitor:check_errors:ratio1h{monitor="bad"}', value: 0.1}
+          - {labels: 'monitor:check_errors:ratio1h{monitor="good"}', value: 0}
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: MonitorErrorLimit
+        exp_alerts:
+          - exp_labels: {severity: warning, monitor: bad}
+            exp_annotations:
+              summary: 10% of the checks of bad failed in the last hour (limit 5%)
+              runbook: docs/incidents.md#monitorerrorlimit
+
+  - name: slow answers alert after ten minutes
+    interval: 1m
+    input_series:
+      - {series: 'apisentinel_check_duration_seconds_bucket{monitor="a",le="2"}', values: "0x40"}
+      - {series: 'apisentinel_check_duration_seconds_bucket{monitor="a",le="5"}', values: "0+1x40"}
+      - {series: 'apisentinel_check_duration_seconds_bucket{monitor="a",le="+Inf"}', values: "0+1x40"}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: MonitorSlow, exp_alerts: []}
+      - eval_time: 30m
+        alertname: MonitorSlow
+        exp_alerts:
+          - exp_labels: {severity: warning, monitor: a}
+            exp_annotations:
+              summary: 95% of the answers of a take up to 4.85s (limit 2s)
+              runbook: docs/incidents.md#monitorslow
+
+  - name: the app itself
+    interval: 1m
+    input_series:
+      - {series: 'up{job="apisentinel"}', values: "0x10"}
+      - {series: 'apisentinel_scheduler_active', values: "0x10"}
+      - {series: 'apisentinel_http_requests_total{status="200"}', values: "0+9x20"}
+      - {series: 'apisentinel_http_requests_total{status="500"}', values: "0+1x20"}
+      - {series: 'apisentinel_notifications_total{status="exhausted"}', values: "0 0 1 1 1 1"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: apisentinel}
+            exp_annotations:
+              summary: APISentinel is down, so nothing is being monitored
+              runbook: docs/incidents.md#apidown
+      - eval_time: 5m
+        alertname: SchedulerInactive
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: No process holds the scheduler lock, so no checks run
+              runbook: docs/incidents.md#schedulerinactive
+      - eval_time: 5m
+        alertname: NotificationsFailing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Webhook notifications were given up after all retries
+              runbook: docs/incidents.md#notificationsfailing
+      - eval_time: 15m
+        alertname: ApiErrors
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 10% of the API requests fail (limit 5%)
+              runbook: docs/incidents.md#apierrors
