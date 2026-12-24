@@ -3,7 +3,6 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Request
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apisentinel.api.deps import (
@@ -15,6 +14,7 @@ from apisentinel.api.deps import (
 )
 from apisentinel.common.enums import WorkspaceRole
 from apisentinel.common.pagination import Page, PageParams
+from apisentinel.metrics import forget_monitor
 from apisentinel.models.monitor import Monitor
 from apisentinel.schemas.monitor import (
     MonitorCreateRequest,
@@ -107,8 +107,11 @@ async def create_monitor(
         entity_id=str(monitor.id),
         request_id=request_id,
     )
-    await session.flush()
+    # The scheduler reads the monitor in its own transaction.
+    await session.commit()
     request.app.state.scheduler.notify_monitor_upserted(monitor)
+    if not monitor.enabled:
+        forget_monitor(str(monitor.id))
     return _to_response(monitor, service)
 
 
@@ -147,8 +150,11 @@ async def update_monitor(
         entity_id=str(monitor.id),
         request_id=request_id,
     )
-    await session.flush()
+    # The scheduler reads the monitor in its own transaction.
+    await session.commit()
     request.app.state.scheduler.notify_monitor_upserted(monitor)
+    if not monitor.enabled:
+        forget_monitor(str(monitor.id))
     return _to_response(monitor, service)
 
 
@@ -173,4 +179,6 @@ async def delete_monitor(
         entity_id=str(monitor_id),
         request_id=request_id,
     )
+    await session.commit()
     request.app.state.scheduler.notify_monitor_deleted(monitor_id)
+    forget_monitor(str(monitor_id))

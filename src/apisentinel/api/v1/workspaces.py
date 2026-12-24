@@ -14,7 +14,11 @@ from apisentinel.api.deps import (
 )
 from apisentinel.common.enums import WorkspaceRole
 from apisentinel.models.user import User
-from apisentinel.schemas.workspace import WorkspaceCreateRequest, WorkspaceResponse, WorkspaceUpdateRequest
+from apisentinel.schemas.workspace import (
+    WorkspaceCreateRequest,
+    WorkspaceResponse,
+    WorkspaceUpdateRequest,
+)
 from apisentinel.services.audit_service import AuditService
 from apisentinel.services.workspace_service import WorkspaceService
 

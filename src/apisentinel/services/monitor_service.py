@@ -12,7 +12,11 @@ from apisentinel.repositories.monitor import (
     MonitorNotificationChannelRepository,
     MonitorRepository,
 )
-from apisentinel.schemas.monitor import MonitorCreateRequest, MonitorHeaderInput, MonitorUpdateRequest
+from apisentinel.schemas.monitor import (
+    MonitorCreateRequest,
+    MonitorHeaderInput,
+    MonitorUpdateRequest,
+)
 from apisentinel.security.encryption import EncryptionService, mask_secret
 
 

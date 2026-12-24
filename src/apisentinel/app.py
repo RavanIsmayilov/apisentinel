@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -10,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
+from prometheus_client import start_http_server
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from apisentinel.api.middleware import RequestIdMiddleware
@@ -18,6 +20,7 @@ from apisentinel.common.errors import ApiSentinelError
 from apisentinel.config import Settings, get_settings
 from apisentinel.database.advisory_lock import SchedulerAdvisoryLock
 from apisentinel.database.session import Database
+from apisentinel.metrics import SCHEDULER_ACTIVE, MetricsMiddleware
 from apisentinel.monitoring.http_client import PinnedHttpClient
 from apisentinel.monitoring.processor import CheckResultProcessor
 from apisentinel.monitoring.scheduler import MonitorScheduler
@@ -27,6 +30,8 @@ from apisentinel.security.rate_limit import InMemoryRateLimiter
 from apisentinel.security.ssrf_guard import SsrfGuard
 
 logger = structlog.get_logger(__name__)
+
+STANDBY_RETRY_SECONDS = 10
 
 
 def configure_logging(settings: Settings) -> None:
@@ -70,21 +75,44 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         "check": InMemoryRateLimiter(settings.rate_limit_check_per_minute),
     }
 
-    is_active_scheduler = await advisory_lock.try_acquire()
-    if is_active_scheduler:
+    metrics_server = start_http_server(settings.metrics_port)[0] if settings.metrics_port else None
+
+    if await advisory_lock.try_acquire():
         await scheduler.start()
+        SCHEDULER_ACTIVE.set(1)
         logger.info("startup_scheduler_active")
+        standby = None
     else:
         logger.info("startup_scheduler_inactive_worker")
+        standby = asyncio.create_task(_take_over(advisory_lock, scheduler))
 
     try:
         yield
     finally:
-        if is_active_scheduler:
+        if standby is not None:
+            standby.cancel()
+        if advisory_lock.acquired:
             await scheduler.stop()
+            SCHEDULER_ACTIVE.set(0)
+        if metrics_server is not None:
+            metrics_server.shutdown()
         await http_client.aclose()
         await advisory_lock.release()
         await database.dispose()
+
+
+async def _take_over(lock: SchedulerAdvisoryLock, scheduler: MonitorScheduler) -> None:
+    """Start checking as soon as the worker that holds the lock is gone."""
+    while True:
+        await asyncio.sleep(STANDBY_RETRY_SECONDS)
+        try:
+            if await lock.try_acquire():
+                await scheduler.start()
+                SCHEDULER_ACTIVE.set(1)
+                logger.info("scheduler_taken_over")
+                return
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("scheduler_take_over_failed", error=str(exc))
 
 
 def create_app() -> FastAPI:
@@ -101,6 +129,7 @@ def create_app() -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.trusted_hosts_list)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(MetricsMiddleware)
 
     @app.exception_handler(ApiSentinelError)
     async def handle_api_error(request: Request, exc: ApiSentinelError) -> JSONResponse:

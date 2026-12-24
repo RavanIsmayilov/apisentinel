@@ -20,7 +20,7 @@ class MaintenanceWindowCreateRequest(BaseModel):
     duration_minutes: int | None = Field(default=None, ge=1, le=1440)
 
     @model_validator(mode="after")
-    def validate_recurrence_fields(self) -> "MaintenanceWindowCreateRequest":
+    def validate_recurrence_fields(self) -> MaintenanceWindowCreateRequest:
         if self.recurrence == MaintenanceRecurrence.ONE_TIME:
             if self.start_at is None or self.end_at is None:
                 raise ValueError("one_time windows require start_at and end_at")

@@ -69,9 +69,14 @@ class PinnedHttpClient:
 
         try:
             request = self._client.build_request(
-                "POST", pinned.pinned_url, headers=request_headers, content=body, extensions=extensions
+                "POST",
+                pinned.pinned_url,
+                headers=request_headers,
+                content=body,
+                extensions=extensions,
+                timeout=timeout_seconds,
             )
-            response = await self._client.send(request, timeout=httpx.Timeout(timeout_seconds))
+            response = await self._client.send(request)
         except httpx.HTTPError as exc:
             raise CheckExecutionError(FailureCategory.CONNECTION_FAILURE, str(exc)) from exc
 
@@ -113,10 +118,9 @@ class PinnedHttpClient:
                     headers=request_headers,
                     content=body.encode() if body else None,
                     extensions=extensions,
+                    timeout=timeout_seconds,
                 )
-                response = await self._client.send(
-                    request, stream=True, timeout=httpx.Timeout(timeout_seconds)
-                )
+                response = await self._client.send(request, stream=True)
             except httpx.ConnectTimeout as exc:
                 raise CheckExecutionError(FailureCategory.TIMEOUT, "connection timed out") from exc
             except httpx.PoolTimeout as exc:

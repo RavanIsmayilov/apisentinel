@@ -3,9 +3,9 @@ name = "apisentinel"
 version = "0.1.0"
 description = "Asynchronous API uptime, performance, and incident-monitoring platform"
 requires-python = ">=3.12"
-license = { text = "MIT" }
+license = "MIT"
 dependencies = [
-    "fastapi>=0.115,<0.116",
+    "fastapi>=0.168,<0.169",
     "uvicorn[standard]>=0.32,<0.33",
     "sqlalchemy[asyncio]>=2.0,<2.1",
     "asyncpg>=0.30,<0.31",
@@ -18,15 +18,19 @@ dependencies = [
     "pyjwt>=2.9,<3.0",
     "argon2-cffi>=23.1,<24.0",
     "structlog>=24.4,<25.0",
-    "cryptography>=43.0,<44.0",
+    "cryptography>=51.0,<52.0",
     "click>=8.1,<9.0",
+    "prometheus-client>=0.21,<1.0",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.14"]
 
 [project.scripts]
 apisentinel = "apisentinel.cli:main"
 
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
@@ -38,6 +42,13 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]
+# Depends() in defaults is how FastAPI works. The others would rewrite working code for style only.
+ignore = ["B008", "E501", "UP042", "UP046"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
 
 [tool.mypy]
 python_version = "3.12"
