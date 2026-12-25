@@ -7,6 +7,7 @@ x-app: &app
     JWT_SECRET_KEY: ${JWT_SECRET_KEY:?run scripts/lab.sh up}
     ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run scripts/lab.sh up}
     METRICS_PORT: 9100
+    RATE_LIMIT_AUTH_PER_MINUTE: 60
     # The demo target is a private address, which the SSRF guard blocks by default.
     SSRF_ALLOW_PRIVATE_NETWORKS: "true"
   read_only: true
