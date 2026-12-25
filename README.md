@@ -6,7 +6,7 @@ Think of it as a small, self-hosted alternative to the hosted uptime-monitoring 
 
 ![The overview: a monitor that is down, its response time and 24 hours of uptime for every monitor](docs/app.png)
 
-**Live demo:** https://apisentinel.vercel.app. It runs a sample company in your browser, without a server.
+**Live demo:** https://apisentinel-blush.vercel.app. It runs a sample company in your browser, without a server.
 
 ## What it does
 
