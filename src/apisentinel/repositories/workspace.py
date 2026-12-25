@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from apisentinel.common.enums import WorkspaceRole
 from apisentinel.models.workspace import Workspace, WorkspaceMember
 from apisentinel.repositories.base import BaseRepository
 
@@ -17,15 +18,15 @@ class WorkspaceRepository(BaseRepository[Workspace]):
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def list_for_user(self, user_id: uuid.UUID) -> list[Workspace]:
+    async def list_for_user(self, user_id: uuid.UUID) -> list[tuple[Workspace, WorkspaceRole]]:
         stmt = (
-            select(Workspace)
+            select(Workspace, WorkspaceMember.role)
             .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
             .where(WorkspaceMember.user_id == user_id)
-            .options(selectinload(Workspace.members))
+            .order_by(Workspace.created_at)
         )
         result = await self.session.execute(stmt)
-        return list(result.scalars().unique().all())
+        return [(workspace, role) for workspace, role in result.all()]
 
 
 class WorkspaceMemberRepository(BaseRepository[WorkspaceMember]):
@@ -50,8 +51,6 @@ class WorkspaceMemberRepository(BaseRepository[WorkspaceMember]):
         return list(result.scalars().all())
 
     async def count_owners(self, workspace_id: uuid.UUID) -> int:
-        from apisentinel.common.enums import WorkspaceRole
-
         return await self.count(
             WorkspaceMember.workspace_id == workspace_id,
             WorkspaceMember.role == WorkspaceRole.OWNER,

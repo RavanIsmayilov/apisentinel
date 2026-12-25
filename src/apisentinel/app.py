@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from prometheus_client import start_http_server
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from apisentinel.api.frontend import Frontend
 from apisentinel.api.middleware import RequestIdMiddleware
 from apisentinel.api.router import api_router
 from apisentinel.common.errors import ApiSentinelError
@@ -172,6 +173,8 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(api_router)
+    if settings.frontend_dir:
+        app.mount("/", Frontend(directory=settings.frontend_dir, html=True), name="frontend")
     return app
 
 

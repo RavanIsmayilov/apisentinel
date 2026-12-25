@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     # 0 turns the metrics listener off.
     metrics_port: int = 0
 
+    frontend_dir: str | None = None
+
     database_url: str
 
     jwt_secret_key: str

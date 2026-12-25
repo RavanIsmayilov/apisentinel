@@ -38,6 +38,35 @@ class AvailabilityPoint(BaseModel):
     success: bool
 
 
+class TimelineBucket(BaseModel):
+    checks: int = 0
+    failed: int = 0
+    slow: int = 0
+    maintenance: int = 0
+    average_ms: float | None = None
+
+
+class LatestCheck(BaseModel):
+    started_at: datetime
+    duration_ms: int
+    http_status_code: int | None
+    success: bool
+
+
+class MonitorTimeline(BaseModel):
+    monitor_id: uuid.UUID
+    uptime_percentage: float | None
+    latest: LatestCheck | None
+    buckets: list[TimelineBucket]
+
+
+class TimelineResponse(BaseModel):
+    range_start: datetime
+    range_end: datetime
+    bucket_seconds: float
+    monitors: list[MonitorTimeline]
+
+
 class WorkspaceSummaryResponse(BaseModel):
     workspace_id: uuid.UUID
     range_start: datetime

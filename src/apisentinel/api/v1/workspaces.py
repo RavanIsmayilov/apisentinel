@@ -14,6 +14,7 @@ from apisentinel.api.deps import (
 )
 from apisentinel.common.enums import WorkspaceRole
 from apisentinel.models.user import User
+from apisentinel.models.workspace import Workspace
 from apisentinel.schemas.workspace import (
     WorkspaceCreateRequest,
     WorkspaceResponse,
@@ -23,6 +24,16 @@ from apisentinel.services.audit_service import AuditService
 from apisentinel.services.workspace_service import WorkspaceService
 
 router = APIRouter()
+
+
+def _to_response(workspace: Workspace, role: WorkspaceRole) -> WorkspaceResponse:
+    return WorkspaceResponse(
+        id=workspace.id,
+        name=workspace.name,
+        slug=workspace.slug,
+        role=role,
+        created_at=workspace.created_at,
+    )
 
 
 @router.post("", response_model=WorkspaceResponse, status_code=201)
@@ -42,7 +53,7 @@ async def create_workspace(
         entity_id=str(workspace.id),
         request_id=request_id,
     )
-    return WorkspaceResponse.model_validate(workspace, from_attributes=True)
+    return _to_response(workspace, WorkspaceRole.OWNER)
 
 
 @router.get("", response_model=list[WorkspaceResponse])
@@ -52,7 +63,7 @@ async def list_workspaces(
 ) -> list[WorkspaceResponse]:
     service = WorkspaceService(session)
     workspaces = await service.list_for_user(current_user.id)
-    return [WorkspaceResponse.model_validate(item, from_attributes=True) for item in workspaces]
+    return [_to_response(workspace, role) for workspace, role in workspaces]
 
 
 @router.get("/{workspace_id}", response_model=WorkspaceResponse)
@@ -63,7 +74,7 @@ async def get_workspace(
 ) -> WorkspaceResponse:
     service = WorkspaceService(session)
     workspace = await service.get_workspace(workspace_id)
-    return WorkspaceResponse.model_validate(workspace, from_attributes=True)
+    return _to_response(workspace, ctx.membership.role)
 
 
 @router.patch("/{workspace_id}", response_model=WorkspaceResponse)
@@ -86,4 +97,4 @@ async def update_workspace(
         entity_id=str(workspace_id),
         request_id=request_id,
     )
-    return WorkspaceResponse.model_validate(workspace, from_attributes=True)
+    return _to_response(workspace, ctx.membership.role)

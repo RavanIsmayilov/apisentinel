@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,10 +17,12 @@ from apisentinel.repositories.monitor import MonitorRepository
 from apisentinel.schemas.statistics import (
     IncidentStatisticsResponse,
     MonitorStatisticsResponse,
+    TimelineResponse,
     WorkspaceSummaryResponse,
 )
 from apisentinel.statistics.calculator import StatisticsCalculator
 from apisentinel.statistics.export import check_results_to_csv, incidents_to_csv
+from apisentinel.statistics.timeline import build_timeline
 
 router = APIRouter()
 
@@ -69,6 +71,25 @@ async def monitor_statistics(
     calculator = StatisticsCalculator()
     return calculator.calculate_monitor_statistics(
         monitor_id, monitor.current_state, range_start, range_end, results, incidents
+    )
+
+
+@router.get("/timeline", response_model=TimelineResponse)
+async def workspace_timeline(
+    workspace_id: uuid.UUID,
+    range: str | None = None,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    monitor_id: uuid.UUID | None = None,
+    buckets: int = Query(default=96, ge=1, le=200),
+    session: AsyncSession = Depends(get_db_session),
+    ctx: WorkspaceContext = Depends(require_workspace_role(WorkspaceRole.VIEWER)),
+) -> TimelineResponse:
+    range_start, range_end = _resolve_range(range, start, end)
+    monitors, _ = await MonitorRepository(session).list_in_workspace(workspace_id, 0, 10_000)
+    monitor_ids = [item.id for item in monitors if monitor_id in (None, item.id)]
+    return await build_timeline(
+        CheckResultRepository(session), monitor_ids, range_start, range_end, buckets
     )
 
 
