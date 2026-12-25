@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import "@fontsource-variable/instrument-sans";
+
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #0b0c14;
+  --color-card: #0f101a;
+  --color-raised: #171926;
+  --color-rule: rgb(147 157 184 / 0.1);
+  --color-edge: rgb(147 157 184 / 0.22);
+  --color-muted: #828ca6;
+  --color-body: #a3adc6;
+  --color-soft: #c9d3ee;
+  --color-ink: #ffffff;
+
+  --color-brand: #5b63d3;
+  --color-brand-light: #6c74e0;
+  --color-line: #7c87f7;
+  --color-link: #98a4f7;
+
+  --color-up: #64c28d;
+  --color-up-bar: #3d9a6a;
+  --color-slow: #e9c899;
+  --color-down: #f0616d;
+  --color-down-text: #ff8d8d;
+  --color-down-deep: #c23a49;
+  --color-planned: #5f7fb8;
+  --color-empty: #232637;
+
+  --radius-control: 12px;
+  --radius-card: 16px;
+
+  --shadow-popup: 0 20px 50px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(147 157 184 / 0.16);
+
+  --animate-waiting: waiting 1.4s ease-in-out infinite;
+
+  @keyframes waiting {
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scrollbar-color: var(--color-empty) transparent;
+    scrollbar-width: thin;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-[15px] text-body tabular-nums antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-semibold text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-link;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

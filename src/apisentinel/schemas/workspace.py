@@ -21,6 +21,7 @@ class WorkspaceResponse(BaseModel):
     id: uuid.UUID
     name: str
     slug: str
+    role: WorkspaceRole
     created_at: datetime
 
 

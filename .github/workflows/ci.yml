@@ -29,15 +29,46 @@ jobs:
       - run: shellcheck scripts/*.sh
       - run: scripts/test_alerts.sh
 
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build:demo
+      - run: npm run build
+
   lab:
     name: Image scan and outage test
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: test
+    needs: [test, frontend]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/lab.sh up
       - run: scripts/lab.sh smoke
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Use the app in a browser
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e
       - name: Scan the image
         run: >
           docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0

@@ -34,7 +34,7 @@ class WorkspaceService:
             raise NotFoundError("workspace not found")
         return workspace
 
-    async def list_for_user(self, user_id: uuid.UUID) -> list[Workspace]:
+    async def list_for_user(self, user_id: uuid.UUID) -> list[tuple[Workspace, WorkspaceRole]]:
         return await self._workspaces.list_for_user(user_id)
 
     async def get_membership(self, workspace_id: uuid.UUID, user_id: uuid.UUID) -> WorkspaceMember | None:

@@ -11,6 +11,7 @@ from apisentinel.api.deps import (
     get_request_id,
     require_workspace_role,
 )
+from apisentinel.auth.dependencies import require_minimum_role
 from apisentinel.common.enums import WorkspaceRole
 from apisentinel.schemas.workspace import (
     MemberInviteRequest,
@@ -54,6 +55,7 @@ async def invite_member(
     ctx: WorkspaceContext = Depends(require_workspace_role(WorkspaceRole.ADMIN)),
 ) -> MemberResponse:
     service = WorkspaceService(session)
+    require_minimum_role(ctx.membership.role, payload.role)
     member = await service.invite_member(workspace_id, payload.email, payload.role)
     await AuditService(session).record(
         actor_id=ctx.user.id,

@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from prometheus_client import start_http_server
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from apisentinel.api.frontend import Frontend
 from apisentinel.api.middleware import RequestIdMiddleware
 from apisentinel.api.router import api_router
 from apisentinel.common.errors import ApiSentinelError
@@ -96,6 +97,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             SCHEDULER_ACTIVE.set(0)
         if metrics_server is not None:
             metrics_server.shutdown()
+        await processor.drain()
         await http_client.aclose()
         await advisory_lock.release()
         await database.dispose()
@@ -171,6 +173,8 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(api_router)
+    if settings.frontend_dir:
+        app.mount("/", Frontend(directory=settings.frontend_dir, html=True), name="frontend")
     return app
 
 

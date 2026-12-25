@@ -5,7 +5,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apisentinel.common.enums import MonitorState
-from apisentinel.common.errors import NotFoundError
+from apisentinel.common.errors import ConflictError, NotFoundError
 from apisentinel.models.monitor import Monitor, MonitorHeader, MonitorNotificationChannel
 from apisentinel.repositories.monitor import (
     MonitorHeaderRepository,
@@ -40,6 +40,7 @@ class MonitorService:
         return await self._monitors.list_in_workspace(workspace_id, offset, limit, enabled)
 
     async def create_monitor(self, workspace_id: uuid.UUID, payload: MonitorCreateRequest) -> Monitor:
+        await self._require_free_name(workspace_id, payload.name)
         monitor = Monitor(
             workspace_id=workspace_id,
             name=payload.name,
@@ -70,6 +71,8 @@ class MonitorService:
 
     async def update_monitor(self, monitor: Monitor, payload: MonitorUpdateRequest) -> Monitor:
         data = payload.model_dump(exclude_unset=True)
+        if data.get("name", monitor.name) != monitor.name:
+            await self._require_free_name(monitor.workspace_id, data["name"])
         for field in (
             "name",
             "description",
@@ -106,6 +109,10 @@ class MonitorService:
         await self._session.flush()
         await self._session.refresh(monitor)
         return monitor
+
+    async def _require_free_name(self, workspace_id: uuid.UUID, name: str) -> None:
+        if await self._monitors.count(Monitor.workspace_id == workspace_id, Monitor.name == name):
+            raise ConflictError("a monitor with this name already exists")
 
     async def delete_monitor(self, monitor: Monitor) -> None:
         await self._monitors.delete(monitor)

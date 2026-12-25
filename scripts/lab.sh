@@ -23,7 +23,7 @@ case "${1:-}" in
     # --wait would report the finished migration as a failure, so wait for the API alone.
     compose up --build --detach
     compose up --detach --no-recreate --wait api
-    echo "API http://localhost:8000/docs  Prometheus http://localhost:9090  Alertmanager http://localhost:9093  Grafana http://localhost:3001"
+    echo "App http://localhost:8000  API http://localhost:8000/docs  Prometheus http://localhost:9090  Alertmanager http://localhost:9093  Grafana http://localhost:3001"
     ;;
   smoke) exec python3 scripts/smoke.py ;;
   # Simulate an outage of the monitored endpoint, and end it.

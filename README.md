@@ -4,6 +4,10 @@ APISentinel is an async API uptime, performance, and incident-monitoring platfor
 
 Think of it as a small, self-hosted alternative to the hosted uptime-monitoring SaaS tools, minus the monthly bill and the vendor lock-in. No Redis, no Celery, no external broker — just Postgres and asyncio.
 
+![The overview: a monitor that is down, its response time and 24 hours of uptime for every monitor](docs/app.png)
+
+**Live demo:** https://apisentinel-blush.vercel.app. It runs a sample company in your browser, without a server.
+
 ## What it does
 
 - Multi-workspace accounts with role-based access (Owner, Admin, Editor, Viewer)
@@ -16,6 +20,7 @@ Think of it as a small, self-hosted alternative to the hosted uptime-monitoring 
 - Uptime / latency percentile / incident stats, exportable as CSV
 - An SSRF-hardened HTTP client (this took the longest to get right — more below)
 - Structured audit logging
+- A web app for all of it, from the 24-hour uptime bars to the incident timeline, on a desktop or a phone
 
 ## How it's put together
 
@@ -39,6 +44,7 @@ flowchart LR
 ### Where things live
 
 ```
+frontend/         React web app
 src/apisentinel/
   api/            FastAPI routers, dependencies, middleware
   auth/           authentication service and role checks
@@ -126,6 +132,22 @@ Since monitors and webhooks both point at URLs the user supplies, every outbound
 Here's the thing that's easy to get wrong with SSRF protection: if you resolve and validate a hostname, and then just let the HTTP client connect using that same hostname, you haven't actually protected anything. An attacker with control over their own DNS and a very short TTL can hand back a safe IP when you check it, then swap in `127.0.0.1` or a private address by the time the connection is actually opened a few milliseconds later. Classic TOCTOU.
 
 The fix is to pin the connection to the exact IP you already validated — resolve once, validate that address, then connect straight to that literal IP (using HTTPX's support for dialing a specific socket address) while still sending the original hostname as the `Host` header and TLS SNI value, so certificate validation and virtual hosting still work correctly. This whole resolve-validate-pin dance happens independently for every retry and every redirect hop, so there's never a gap between "the address we checked" and "the address we actually talk to."
+
+## The web app
+
+React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Router and Query, and Base UI. The Docker image builds it and the API serves it at `/`, so `scripts/lab.sh up` gives you the whole product at http://localhost:8000. Outside Docker, set `FRONTEND_DIR` to the folder with the build.
+
+```bash
+cd frontend
+npm ci
+npm run dev         # http://localhost:5173, sends /api to http://localhost:8000
+npm run check       # lint and format
+npm test
+npm run e2e         # needs the lab, or another APISentinel at BASE_URL
+npm run build:demo  # the version without a server, in dist/
+```
+
+`src/features` has one folder for each part of the product, `src/shared` has the API client and the UI kit, and `src/demo` answers the API calls in the demo version.
 
 ## Auth and workspace roles
 
