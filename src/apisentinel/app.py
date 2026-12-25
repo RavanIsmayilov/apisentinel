@@ -96,6 +96,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             SCHEDULER_ACTIVE.set(0)
         if metrics_server is not None:
             metrics_server.shutdown()
+        await processor.drain()
         await http_client.aclose()
         await advisory_lock.release()
         await database.dispose()

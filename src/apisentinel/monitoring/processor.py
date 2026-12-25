@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import structlog
@@ -25,6 +26,10 @@ from apisentinel.services.notification_service import NotificationService
 
 logger = structlog.get_logger(__name__)
 
+PendingNotification = tuple[uuid.UUID, NotificationEvent, uuid.UUID | None]
+
+DRAIN_TIMEOUT_SECONDS = 5
+
 
 class CheckResultProcessor:
     def __init__(
@@ -41,9 +46,10 @@ class CheckResultProcessor:
         self._http_client = http_client
         self._state_machine = MonitorStateMachine()
         self._maintenance_evaluator = MaintenanceEvaluator()
+        self._deliveries: set[asyncio.Task[None]] = set()
 
     async def run_check(self, monitor_id: uuid.UUID) -> CheckResult | None:
-        pending_notifications: list[tuple[uuid.UUID, NotificationEvent, uuid.UUID | None]] = []
+        pending_notifications: list[PendingNotification] = []
 
         async with self._database.transaction() as session:
             monitors = MonitorRepository(session)
@@ -118,29 +124,44 @@ class CheckResultProcessor:
             check_results = CheckResultRepository(session)
             await check_results.add(check_result)
 
-            monitor_id_captured = monitor.id
-            monitor_snapshot = monitor
-
-            if not in_maintenance and pending_notifications:
-                notification_service = NotificationService(
-                    session, self._settings, self._encryption, self._http_client
-                )
-                for _, event, incident_uuid in pending_notifications:
-                    incident_obj = None
-                    if incident_uuid is not None:
-                        incident_obj = await IncidentRepository(session).get_by_id(incident_uuid)
-                    try:
-                        await notification_service.notify_monitor_channels(
-                            monitor_snapshot, event, incident_obj
-                        )
-                    except Exception:  # noqa: BLE001
-                        logger.warning(
-                            "notification_dispatch_failed",
-                            monitor_id=str(monitor_id_captured),
-                            event=event.value,
-                        )
+        if pending_notifications and not in_maintenance:
+            self._deliver_in_background(pending_notifications)
 
         return check_result
+
+    async def drain(self) -> None:
+        if self._deliveries:
+            await asyncio.wait(self._deliveries, timeout=DRAIN_TIMEOUT_SECONDS)
+        for task in list(self._deliveries):
+            task.cancel()
+        await asyncio.gather(*self._deliveries, return_exceptions=True)
+
+    def _deliver_in_background(self, notifications: list[PendingNotification]) -> None:
+        task = asyncio.create_task(self._deliver(notifications))
+        self._deliveries.add(task)
+        task.add_done_callback(self._deliveries.discard)
+
+    async def _deliver(self, notifications: list[PendingNotification]) -> None:
+        for monitor_id, event, incident_id in notifications:
+            try:
+                async with self._database.transaction() as session:
+                    monitor = await MonitorRepository(session).get_by_id(monitor_id)
+                    if monitor is None:
+                        continue
+                    incident = (
+                        await IncidentRepository(session).get_by_id(incident_id)
+                        if incident_id is not None
+                        else None
+                    )
+                    await NotificationService(
+                        session, self._settings, self._encryption, self._http_client
+                    ).notify_monitor_channels(monitor, event, incident)
+            except Exception:  # noqa: BLE001
+                logger.warning(
+                    "notification_dispatch_failed",
+                    monitor_id=str(monitor_id),
+                    notification_event=event.value,
+                )
 
     def _build_spec(self, monitor: Monitor) -> CheckSpec:
         headers: dict[str, str] = {}

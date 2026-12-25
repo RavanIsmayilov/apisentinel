@@ -6,7 +6,11 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apisentinel.common.enums import NotificationDeliveryStatus, NotificationEvent
+from apisentinel.common.enums import (
+    IncidentEventType,
+    NotificationDeliveryStatus,
+    NotificationEvent,
+)
 from apisentinel.common.errors import NotFoundError
 from apisentinel.common.time import utcnow
 from apisentinel.config import Settings
@@ -21,6 +25,21 @@ from apisentinel.repositories.notification import (
     NotificationDeliveryRepository,
 )
 from apisentinel.security.encryption import EncryptionService, mask_secret
+
+
+def build_idempotency_key(
+    channel_id: uuid.UUID,
+    event: NotificationEvent,
+    monitor_id: uuid.UUID,
+    incident: Incident | None,
+) -> str:
+    if incident is None:
+        occurrence = utcnow().isoformat()
+    else:
+        reopened = sum(item.event_type == IncidentEventType.REOPENED for item in incident.events)
+        occurrence = f"{incident.id}:{reopened}" if reopened else str(incident.id)
+    source = f"{channel_id}:{event.value}:{monitor_id}:{occurrence}"
+    return hashlib.sha256(source.encode()).hexdigest()
 
 
 class NotificationService:
@@ -111,8 +130,7 @@ class NotificationService:
         event: NotificationEvent,
         incident: Incident | None,
     ) -> None:
-        idempotency_source = f"{channel.id}:{event.value}:{monitor.id}:{incident.id if incident else utcnow().isoformat()}"
-        idempotency_key = hashlib.sha256(idempotency_source.encode()).hexdigest()
+        idempotency_key = build_idempotency_key(channel.id, event, monitor.id, incident)
         existing = await self._deliveries.get_by_idempotency_key(idempotency_key)
         if existing is not None:
             return
